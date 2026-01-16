@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Sticker Download</title>
+
+<style>
+:root{
+  --bg:#ffffff;
+  --text:#000;
+  --card:#f2f2f2;
+  --btn:#0066ff;
+}
+body.dark{
+  --bg:#0f0f0f;
+  --text:#fff;
+  --card:#1c1c1c;
+  --btn:#ff0066;
+}
+body{
+  margin:0;
+  font-family:Arial,Helvetica,sans-serif;
+  background:var(--bg);
+  color:var(--text);
+}
+
+/* HEADER */
+.hero{
+  height:360px;
+  position:relative;
+  overflow:hidden;
+  transition:.4s;
+}
+.hero.shrink{height:200px}
+.hero-bg{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  filter:brightness(.6);
+  animation:zoom 1.5s forwards;
+}
+@keyframes zoom{from{transform:scale(1.2)}to{transform:scale(1)}}
+
+.hero-content{
+  position:absolute;
+  top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  text-align:center;
+  color:white;
+  animation:fade 1.5s forwards;
+}
+@keyframes fade{from{opacity:0;top:55%}to{opacity:1}}
+
+.logo{
+  width:110px;
+  animation:glow 2.5s infinite alternate;
+}
+@keyframes glow{
+  from{filter:drop-shadow(0 0 8px #ff0066)}
+  to{filter:drop-shadow(0 0 25px #ff0066)}
+}
+
+/* CONTROLS */
+.controls{
+  display:flex;
+  gap:10px;
+  justify-content:center;
+  padding:15px;
+  flex-wrap:wrap;
+}
+input,select,button{
+  padding:10px;
+  border-radius:10px;
+  border:none;
+}
+button{
+  background:var(--btn);
+  color:white;
+  font-weight:bold;
+  cursor:pointer;
+}
+
+/* STICKER */
+.sticker-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+  gap:20px;
+  padding:25px;
+}
+.sticker{
+  background:var(--card);
+  border-radius:15px;
+  padding:15px;
+  text-align:center;
+  position:relative;
+  transition:.3s;
+}
+.sticker:hover{
+  transform:translateY(-6px) scale(1.04);
+  box-shadow:0 8px 25px rgba(255,0,102,.4);
+}
+.sticker img{
+  width:100%;
+  height:140px;
+  object-fit:contain;
+}
+.counter{
+  font-size:13px;
+  opacity:.7;
+}
+
+/* FAVORITEN */
+.fav{
+  position:absolute;
+  top:8px;
+  right:10px;
+  font-size:22px;
+  cursor:pointer;
+  color:#aaa;
+}
+.fav.active{
+  color:#ff0066;
+  animation:heart .4s;
+}
+@keyframes heart{
+  50%{transform:scale(1.4)}
+}
+
+/* DOWNLOAD */
+.download{animation:jump .4s}
+@keyframes jump{
+  50%{transform:translateY(-15px)}
+}
+
+/* CONFETTI */
+.confetti{
+  position:absolute;
+  width:6px;height:6px;
+  border-radius:50%;
+  animation:fall .8s forwards;
+}
+@keyframes fall{
+  to{transform:translateY(-60px) rotate(360deg);opacity:0}
+}
+
+/* STATISTIK */
+#stats{
+  display:none;
+  padding:25px;
+}
+.stat-box{
+  background:var(--card);
+  padding:15px;
+  border-radius:15px;
+  min-width:180px;
+}
+canvas{
+  background:var(--card);
+  border-radius:15px;
+  padding:15px;
+  display:block;
+  margin:20px auto;
+}
+
+footer{
+  text-align:center;
+  padding:15px;
+  opacity:.6;
+}
+</style>
+</head>
+
+<body class="dark">
+
+<!-- HEADER -->
+<header class="hero" id="hero">
+  <img src="images/header.png" class="hero-bg">
+  <div class="hero-content">
+    <img src="images/logo.png" class="logo">
+    <h1>Sticker Download</h1>
+    <p>Favoriten • Statistik • Downloads</p>
+  </div>
+</header>
+
+<!-- CONTROLS -->
+<div class="controls">
+  <input id="search" placeholder="Sticker suchen…">
+  <select id="category">
+    <option value="all">Alle</option>
+    <option value="meme">Meme</option>
+    <option value="fun">Fun</option>
+    <option value="emoji">Emoji</option>
+  </select>
+  <select id="sort">
+    <option value="popular">Beliebteste</option>
+    <option value="name">Name</option>
+  </select>
+  <button onclick="toggleMode()">🌙 / 🌞</button>
+  <button onclick="showFavs()">❤️ Favoriten</button>
+  <button id="backBtn" onclick="backToAll()" style="display:none">⬅ Zurück</button>
+</div>
+
+<!-- STICKER -->
+<main class="sticker-grid" id="gallery"></main>
+
+<!-- STATISTIK -->
+<section id="stats">
+  <h2>📊 Favoriten Statistik</h2>
+  <div style="display:flex;gap:20px;flex-wrap:wrap">
+    <div class="stat-box">❤️ Favoriten: <b id="favCount">0</b></div>
+    <div class="stat-box">🏆 Top Sticker: <b id="topFav">–</b></div>
+    <div class="stat-box">⬇️ Fav Downloads: <b id="favDownloads">0</b></div>
+  </div>
+
+  <canvas id="pie" width="300" height="300"></canvas>
+  <canvas id="line" width="600" height="300"></canvas>
+</section>
+
+<footer>© 2026 Sticker Webseite</footer>
+
+<script>
+const stickers=[
+{id:"merkel",file:"stickers/merkel.png",cat:"meme"},
+{id:"lol",file:"stickers/lol.png",cat:"fun"},
+{id:"das tuff",file:"stickers/das tuff.png",cat:"emoji"},
+{id:"liegende katze",file:"stickers/liegende katze.png",cat:"fun"},
+{id:"sad",file:"stickers/sad.png",cat:"emoji"}
+];
+
+const gallery=document.getElementById("gallery");
+const stats=document.getElementById("stats");
+const backBtn=document.getElementById("backBtn");
+let showingFavs=false;
+
+/* MODE */
+function toggleMode(){document.body.classList.toggle("dark");}
+
+/* SCROLL SHRINK */
+window.addEventListener("scroll",()=>{
+  document.getElementById("hero")
+    .classList.toggle("shrink",window.scrollY>80);
+});
+
+/* FAVORITEN */
+function favs(){return JSON.parse(localStorage.getItem("favs")||"[]");}
+function isFav(id){return favs().includes(id);}
+function toggleFav(id,e){
+  e.stopPropagation();
+  let f=favs();
+  f.includes(id)?f=f.filter(x=>x!==id):f.push(id);
+  localStorage.setItem("favs",JSON.stringify(f));
+  render();
+}
+
+/* DOWNLOAD */
+function count(id){return +localStorage.getItem(id)||0;}
+function download(id,file,btn){
+  btn.parentElement.classList.add("download");
+  setTimeout(()=>btn.parentElement.classList.remove("download"),400);
+  localStorage.setItem(id,count(id)+1);
+  confetti(btn.parentElement);
+
+  const a=document.createElement("a");
+  a.href=file;
+  a.download=id+".png";
+  a.click();
+  if(showingFavs) renderFavStats(); else render();
+}
+
+/* CONFETTI */
+function confetti(el){
+  for(let i=0;i<12;i++){
+    const c=document.createElement("div");
+    c.className="confetti";
+    c.style.background=`hsl(${Math.random()*360},80%,60%)`;
+    c.style.left=Math.random()*el.offsetWidth+"px";
+    el.appendChild(c);
+    setTimeout(()=>c.remove(),800);
+  }
+}
+
+/* RENDER */
+function render(){
+  gallery.innerHTML="";
+  let list=[...stickers];
+
+  const s=search.value.toLowerCase();
+  const c=category.value;
+  list=list.filter(x=>(c==="all"||x.cat===c)&&x.id.includes(s));
+
+  sort.value==="popular"
+    ? list.sort((a,b)=>count(b.id)-count(a.id))
+    : list.sort((a,b)=>a.id.localeCompare(b.id));
+
+  list.forEach(st=>{
+    const d=document.createElement("div");
+    d.className="sticker";
+    d.innerHTML=`
+      <div class="fav ${isFav(st.id)?"active":""}"
+        onclick="toggleFav('${st.id}',event)">❤</div>
+      <img src="${st.file}">
+      <b>${st.id}</b>
+      <div class="counter">Downloads: ${count(st.id)}</div>
+      <button onclick="download('${st.id}','${st.file}',this)">Download</button>
+    `;
+    gallery.appendChild(d);
+  });
+}
+
+/* FAVORITEN + STATISTIK */
+function showFavs(){
+  showingFavs=true;
+  gallery.style.display="none";
+  stats.style.display="block";
+  backBtn.style.display="inline-block";
+  renderFavStats();
+}
+function backToAll(){
+  showingFavs=false;
+  gallery.style.display="grid";
+  stats.style.display="none";
+  backBtn.style.display="none";
+  render();
+}
+
+function renderFavStats(){
+  const f=favs();
+  document.getElementById("favCount").innerText=f.length;
+
+  let top="-",max=0,total=0;
+  f.forEach(id=>{
+    const c=count(id);
+    total+=c;
+    if(c>max){max=c;top=id;}
+  });
+  document.getElementById("topFav").innerText=top;
+  document.getElementById("favDownloads").innerText=total;
+
+  drawPie(f);
+  drawLine();
+}
+
+/* PIE */
+function drawPie(f){
+  const ctx=document.getElementById("pie").getContext("2d");
+  ctx.clearRect(0,0,300,300);
+  let sum=0;
+  f.forEach(id=>sum+=count(id));
+  let a=0;
+  f.forEach(id=>{
+    const v=count(id)/sum*2*Math.PI;
+    ctx.beginPath();
+    ctx.moveTo(150,150);
+    ctx.arc(150,150,120,a,a+v);
+    a+=v;
+    ctx.fillStyle=`hsl(${Math.random()*360},80%,60%)`;
+    ctx.fill();
+  });
+}
+
+/* LINE */
+function drawLine(){
+  const ctx=document.getElementById("line").getContext("2d");
+  ctx.clearRect(0,0,600,300);
+  ctx.beginPath();
+  ctx.moveTo(20,280);
+  for(let i=0;i<7;i++){
+    ctx.lineTo(20+i*80,280-Math.random()*200);
+  }
+  ctx.strokeStyle="#00ffcc";
+  ctx.lineWidth=4;
+  ctx.stroke();
+}
+
+search.oninput=render;
+category.onchange=render;
+sort.onchange=render;
+
+render();
+</script>
+
+</body>
+</html>
